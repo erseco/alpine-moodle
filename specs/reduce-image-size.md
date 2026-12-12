@@ -1,10 +1,8 @@
 # Reduce the image footprint without breaking upgrades (research)
 
-Status: proposal / experiment, not a runtime change. This is independent of the
-Ghostscript feature (#196). Do not merge a storage-layout change without the
-measurements and migration checks below.
+The hardlink layout is implemented. See [Decision](#decision) for measured results and limitations.
 
-## Current baseline
+## Previous baseline
 
 The Dockerfile downloads the pinned upstream Moodle commit into
 `/usr/src/moodle`, applies the optional SQLite patch, then copies the entire
@@ -59,7 +57,7 @@ the actual build is the authority.
 | Keep both trees | 0 | Current behavior; safest baseline |
 | One source tree, seed at startup | Up to ~84 MB | Extra first-boot I/O and writable-layer storage; empty/never mode and downstream Dockerfile contracts need explicit solutions |
 | Build-stage source then copy final patched tree once | Small unless duplication also removed | Useful for intermediate patch/cache files, not sufficient alone |
-| Hardlink two trees in a single layer | Measured: 86.9 MB (36.75 %) on v5.2.4 arm64 | **Implemented in this PR.** Paths, entrypoint and volume behavior are unchanged. overlayfs copies a file up before modifying it, so the trees stay independent; a volume on /var/www/html gets real copies. Download, patch and `cp -al` must share one RUN. Not yet verified on btrfs/zfs/vfs storage drivers |
+| Hardlink two trees in a single layer | Measured: 86.9 MB (36.75 %) on v5.2.4 arm64 | **Implemented in this PR.** Paths, entrypoint and volume behavior are unchanged. Download, patch and `cp -al` must share one RUN. See [Decision](#decision) for storage driver limitations. |
 | Compressed archive as recovery source plus expanded runtime | Likely limited compressed transfer savings | Preserves pre-populated runtime, but duplicate compressed content and archive unpack cost |
 | Symlink runtime to source | Potentially comparable to one tree | A volume masks the symlink, and plugin edits may alter the recovery source; reject as a default |
 | Runtime download or externally supplied source | Up to both Moodle layers | Requires network/host source on startup, weakens release reproducibility/offline use; reject as a default |
@@ -183,6 +181,8 @@ this branch:
 that /usr/src/moodle did not change, and checks that the sync restores the
 file.
 
-Still open: btrfs/zfs/vfs storage drivers (where hardlinks may keep sharing an
-inode at runtime), the other architectures, and zstd layer compression as a
-further optional saving.
+[Migration and isolation tests](https://github.com/erseco/alpine-moodle/pull/198#issuecomment-7011694393) passed for PostgreSQL upgrades from 4.5.14 to 5.3.0 and 5.2.3 to 5.2.4 with named volumes. Docker 29 with the overlayfs snapshotter also isolated in-place writes without a volume. Named volumes isolated writes on both overlayfs and vfs.
+
+**Storage driver caveat.** The image uses hardlinks between `/var/www/html` and `/usr/src/moodle`. With Docker `vfs` and no volume on `/var/www/html`, in-place edits or `chmod` on core files also change the recovery copy. A sync cannot undo those changes. Use a named `moodlehtml` volume for isolation. To recover a clean source, save any container-only changes you need and recreate the container from the original image, keeping persistent volumes intact.
+
+Isolation on btrfs, ZFS and Podman with fuse-overlayfs remains unverified. Size measurements cover arm64 only.

@@ -101,7 +101,7 @@ ENV LANG=en_US.UTF-8 \
 # MOODLE_COMMIT (optional) pins the exact commit to download; when set it
 # takes precedence over MOODLE_VERSION for the URL.
 #
-# Download and extract Moodle into the immutable source tree, patch it and
+# Download and extract Moodle into the source tree, patch it and
 # seed the runtime document root. Runtime upgrades of a persistent moodlehtml
 # volume are handled by rootfs/docker-entrypoint-init.d/010-sync-moodle-code.sh.
 #
@@ -116,9 +116,9 @@ ENV LANG=en_US.UTF-8 \
 # seeded with hardlinks (cp -al), and a layer tarball only stores the file
 # data once when both names are created in the same layer. That halves the
 # Moodle download (~85 MB compressed). Split across RUNs, the second layer
-# would carry a full copy again. At runtime the trees stay independent:
-# overlayfs copies a file up before modifying it, and a volume mounted on
-# /var/www/html is populated with real copies.
+# would carry a full copy again. Runtime isolation depends on storage.
+# Tested overlayfs and named volumes isolated writes. On vfs without an
+# html volume, in-place writes also modify the source (see README).
 # Runs as nobody so both trees stay nobody-owned.
 COPY --chown=nobody scripts/apply-sqlite-support.sh /tmp/apply-sqlite-support.sh
 RUN if [ -n "$MOODLE_COMMIT" ]; then \

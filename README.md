@@ -108,6 +108,8 @@ docker compose up -d
 | **With `moodlehtml` volume** (example above) | **Automatic.** Default `SYNC_MOODLE_CODE=auto` compares Moodle `$version` in the volume with the image. On mismatch it rsyncs core from `/usr/src/moodle` → `/var/www/html`, keeps `config.php`, restores optional `EXTRA_PLUGIN_PATHS`, then runs `upgrade.php`. |
 | **Without `moodlehtml`** | The container *is* the code — `docker compose pull && up` is enough. Reinstall plugins via `PLUGINS` / Moosh if needed. |
 
+**Storage driver caveat.** The image uses hardlinks between `/var/www/html` and `/usr/src/moodle`. With Docker `vfs` and no volume on `/var/www/html`, in-place edits or `chmod` on core files also change the recovery copy. A sync cannot undo those changes. Use a named `moodlehtml` volume for isolation. To recover a clean source, save any container-only changes you need and recreate the container from the original image, keeping persistent volumes intact.
+
 ```bash
 # 1. Change the image tag (e.g. v5.0.1 → v5.0.2) in compose
 # 2. Pull and recreate
