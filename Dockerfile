@@ -3,15 +3,15 @@
 # modern GNU libiconv). That enables //TRANSLIT//IGNORE on Alpine/musl and
 # replaces the previous LD_PRELOAD + gnu-libiconv 1.15-r3 workaround for
 # https://github.com/erseco/alpine-moodle/issues/26.
-# Release CI selects 3.24-php83 (PHP 8.3) for Moodle 4.5–5.2 and 3.24-php84
-# (PHP 8.4) for 5.3 and later, both on Alpine 3.24.
-ARG PHP_WEBSERVER_VERSION=3.24-php84
+# Release CI selects 3.25-php83 (PHP 8.3) for Moodle 4.5–5.2 and 3.25-php84
+# (PHP 8.4) for 5.3 and later, both on Alpine 3.25.
+ARG PHP_WEBSERVER_VERSION=3.25-php84
 FROM ghcr.io/erseco/alpine-php-webserver:${PHP_WEBSERVER_VERSION}
 
 LABEL maintainer="Ernesto Serrano <info@ernesto.es>"
 
 USER root
-# Composer comes from the official image: on the 3.24-php83 base, Alpine's
+# Composer comes from the official image: on the 3.25-php83 base, Alpine's
 # composer package depends on php85 and would repoint /usr/bin/php.
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 ARG PHP_VERSION=84
