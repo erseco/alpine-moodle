@@ -336,6 +336,10 @@ upgrade_config_file() {
         update_or_add_config_value "\$CFG->dbport" "$DB_PORT"
     fi
     update_or_add_config_value "\$CFG->dbname" "$DB_NAME"
+    # The sqlite3 driver takes the path from here, and dbname only when it is missing.
+    if is_sqlite; then
+        sed -i "s|'file' *=> *'[^']*'|'file' => '$DB_NAME'|" "$config_file"
+    fi
     update_or_add_config_value "\$CFG->prefix" "$DB_PREFIX"
     update_or_add_config_value "\$CFG->reverseproxy" "$REVERSEPROXY"
     update_or_add_config_value "\$CFG->sslproxy" "$SSLPROXY"
