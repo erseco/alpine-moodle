@@ -267,3 +267,38 @@ jobs:
           DIGEST: ${{ needs.buildx.outputs.digest }}
           REPOSITORY: ${{ github.repository }}
         run: bash scripts/promote-latest.sh "$VERSION" "$DIGEST" "$REPOSITORY"
+
+  # A GitHub release for each Moodle version built, so that whoever watches the
+  # repository hears of the new image. A release that exists is left alone.
+  release:
+    needs: buildx
+    if: github.event_name != 'pull_request' && needs.buildx.outputs.version != 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.buildx.outputs.version }}
+          LATEST: ${{ needs.buildx.outputs.latest }}
+          DIGEST: ${{ needs.buildx.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists"
+            exit 0
+          fi
+          args=(--verify-tag --title "Moodle ${VERSION#v}" --latest="$LATEST")
+          if [[ "$VERSION" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$VERSION" "${args[@]}" --notes "Image of Moodle ${VERSION#v}.
+
+              docker pull ${GH_REPO}:${VERSION}
+              docker pull ghcr.io/${GH_REPO}:${VERSION}
+
+          Digest: \`${DIGEST}\`
+
+          Moodle release notes: https://moodledev.io/general/releases"
