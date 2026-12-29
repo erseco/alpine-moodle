@@ -38,6 +38,14 @@ if [ -n "${MOODLE_DATABASE_TYPE:-}" ]; then
     DB_TYPE="$MOODLE_DATABASE_TYPE"
 fi
 
+# Two ways to keep the data in a SQLite file:
+#   sqlite   Moodle's own MySQL driver, on https://github.com/erseco/mysql-sqlite-bridge
+#   sqlite3  the driver of the MDL-88218 patches (scripts/apply-sqlite-support.sh)
+is_sqlite() {
+    case "$DB_TYPE" in sqlite|sqlite3) return 0 ;; esac
+    return 1
+}
+
 # Since Moodle 5.1, all web-accessible files are located inside the /public directory.
 # MOODLE_PUBLIC_DIR is set to true if that directory exists, otherwise it is false (for older versions).
 MOODLE_PUBLIC_DIR=false
@@ -91,11 +99,44 @@ check_db_availability() {
     echo -e "\n\nGreat, $db_host is ready!"
 }
 
+# A file made by one of the drivers is of no use to the other: the tables are there,
+# but not what each driver writes about them. Fails if $1 is not for DB_TYPE.
+check_sqlite_file() {
+    [ -s "$1" ] || return 0
+    local status=0
+    php -r '
+        $tables = (new PDO("sqlite:" . $argv[1]))->query("SELECT name FROM sqlite_master WHERE type = \"table\"")->fetchAll(PDO::FETCH_COLUMN);
+        $type = preg_grep("/^_wp_sqlite_/", $tables) ? "sqlite" : "sqlite3";
+        exit($tables && $type !== $argv[2] ? 3 : 0);
+    ' "$1" "$DB_TYPE" || status=$?
+    [ "$status" -ne 0 ] || return 0
+    if [ "$status" -eq 3 ]; then
+        echo "ERROR: $1 was made with the other SQLite driver, and there is no conversion. Its data has not been changed." >&2
+        echo "       Use DB_TYPE=sqlite for sites made with sqlite, and DB_TYPE=sqlite3 for sites made with sqlite3, or another DB_SQLITE_PATH for a new site." >&2
+    else
+        echo "ERROR: could not read $1 as a SQLite database." >&2
+    fi
+    return 1
+}
+
+# The image has the driver in Moodle's lib/dml, but a volume may keep an older tree
+install_sqlite_driver() {
+    local dml
+    for dml in /var/www/html/public/lib/dml /var/www/html/lib/dml; do
+        if [ -f "$dml/mysqli_native_moodle_database.php" ]; then
+            cp /usr/local/lib/alpine-moodle/mysqli_sqlite_moodle_database.php "$dml/"
+            return
+        fi
+    done
+    echo "ERROR: Moodle's MySQL driver is not in its lib/dml." >&2
+    return 1
+}
+
 configure_database_mode() {
     case "$DB_TYPE" in
         mysqli|mariadb|pgsql)
             ;;
-        sqlite3)
+        sqlite|sqlite3)
             echo "WARNING: SQLite mode is for development/demo/testing only and is not supported for production use."
 
             DB_SQLITE_PATH="${DB_SQLITE_PATH:-/var/www/moodledata/sqlite/moodle.sqlite}"
@@ -144,10 +185,13 @@ configure_database_mode() {
             fi
             chmod 600 "$DB_NAME"
 
+            check_sqlite_file "$DB_NAME" || exit 1
+            [ "$DB_TYPE" = sqlite3 ] || install_sqlite_driver || exit 1
+
             echo "Using SQLite database file at $DB_NAME"
             ;;
         *)
-            echo "ERROR: Unsupported database type '$DB_TYPE'. Supported values: mysqli, mariadb, pgsql, sqlite3." >&2
+            echo "ERROR: Unsupported database type '$DB_TYPE'. Supported values: mysqli, mariadb, pgsql, sqlite, sqlite3." >&2
             exit 1
             ;;
     esac
@@ -157,10 +201,10 @@ configure_database_mode() {
 generate_config_file() {
     echo "Generating config.php file..."
 
-    # Moodle's install.php does not recognise sqlite3 as a valid --dbtype,
+    # Moodle's install.php does not recognise SQLite as a valid --dbtype,
     # so we write config.php by hand when using SQLite and then let
     # install_database.php create the schema afterwards.
-    if [ "$DB_TYPE" = "sqlite3" ]; then
+    if is_sqlite; then
         cat > "$config_file" <<CFGEOF
 <?php  // Moodle configuration file
 
@@ -168,8 +212,8 @@ unset(\$CFG);
 global \$CFG;
 \$CFG = new stdClass();
 
-\$CFG->dbtype    = 'sqlite3';
-\$CFG->dblibrary = 'pdo';
+\$CFG->dbtype    = '$([ "$DB_TYPE" = sqlite ] && echo mysqli || echo sqlite3)';
+\$CFG->dblibrary = '$([ "$DB_TYPE" = sqlite ] && echo sqlite || echo pdo)';
 \$CFG->dbhost    = '';
 \$CFG->dbname    = '$DB_NAME';
 \$CFG->dbuser    = '';
@@ -258,7 +302,7 @@ set_extra_db_settings() {
 }
 
 set_tls_settings() {
-    if [ "$DB_TYPE" != "sqlite3" ] && [ -n "${DB_SSL:-}" ]; then
+    if ! is_sqlite && [ -n "${DB_SSL:-}" ]; then
         php "$alpine_moodle_cli/configure_db_tls.php" apply "$config_file" "$DB_SSL"
     fi
 }
@@ -267,17 +311,25 @@ set_tls_settings() {
 upgrade_config_file() {
     echo "Upgrading config.php..."
     update_or_add_config_value "\$CFG->wwwroot" "$SITE_URL"
-    update_or_add_config_value "\$CFG->dbtype" "$DB_TYPE"
-    if [ "$DB_TYPE" = "sqlite3" ]; then
-        update_or_add_config_value "\$CFG->dblibrary" "pdo"
-    else
-        update_or_add_config_value "\$CFG->dblibrary" "native"
-    fi
+    case "$DB_TYPE" in
+        sqlite)
+            update_or_add_config_value "\$CFG->dbtype" "mysqli"
+            update_or_add_config_value "\$CFG->dblibrary" "sqlite"
+            ;;
+        sqlite3)
+            update_or_add_config_value "\$CFG->dbtype" "sqlite3"
+            update_or_add_config_value "\$CFG->dblibrary" "pdo"
+            ;;
+        *)
+            update_or_add_config_value "\$CFG->dbtype" "$DB_TYPE"
+            update_or_add_config_value "\$CFG->dblibrary" "native"
+            ;;
+    esac
     # For SQLite the host/user/pass/port are empty and must stay as empty
     # strings in config.php.  update_or_add_config_value removes lines
     # whose value is empty, so we skip them for SQLite to keep the
     # entries written during initial config.php generation.
-    if [ "$DB_TYPE" != "sqlite3" ]; then
+    if ! is_sqlite; then
         update_or_add_config_value "\$CFG->dbhost" "$DB_HOST"
         update_or_add_config_value "\$CFG->dbuser" "$DB_USER"
         update_or_add_config_value "\$CFG->dbpass" "$DB_PASS"
@@ -455,12 +507,12 @@ upgrade_moodle() {
 configure_database_mode
 
 # Check the availability of the primary database
-if [ "$DB_TYPE" != "sqlite3" ]; then
+if ! is_sqlite; then
     check_db_availability "$DB_HOST" "$DB_PORT"
 fi
 
 # Check the availability of the database replica if specified
-if [ "$DB_TYPE" != "sqlite3" ] && [ -n "$DB_HOST_REPLICA" ]; then
+if ! is_sqlite && [ -n "$DB_HOST_REPLICA" ]; then
     check_db_availability "$DB_HOST_REPLICA" "${DB_PORT_REPLICA:-$DB_PORT}"
 fi
 

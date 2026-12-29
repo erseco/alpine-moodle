@@ -13,11 +13,11 @@ config_file="$tmp/config.php"
 # Load the actual startup steps without touching container paths.
 # shellcheck disable=SC2016
 sed -n '/^case "\${DB_SSL:-}" in/,/^esac/p' "$script" > "$tmp/validate.sh"
-sed -n '/^generate_config_file() {/,/^}/p; /^set_tls_settings() {/,/^}/p' "$script" > "$tmp/functions.sh"
+sed -n '/^is_sqlite() {/,/^}/p; /^generate_config_file() {/,/^}/p; /^set_tls_settings() {/,/^}/p' "$script" > "$tmp/functions.sh"
 # shellcheck disable=SC1091
 . "$tmp/functions.sh"
 
-for DB_TYPE in mariadb mysqli pgsql sqlite3; do
+for DB_TYPE in mariadb mysqli pgsql sqlite sqlite3; do
     for DB_SSL in prefer disable garbage; do
         # shellcheck disable=SC1091
         if ( . "$tmp/validate.sh" ) 2>"$tmp/error"; then
@@ -66,6 +66,7 @@ unset DB_SSL
 DB_TYPE=pgsql set_tls_settings
 DB_TYPE=pgsql DB_SSL='' set_tls_settings
 DB_TYPE=sqlite3 DB_SSL=require set_tls_settings
+DB_TYPE=sqlite DB_SSL=require set_tls_settings
 cmp "$tmp/original" "$config_file"
 
 for DB_TYPE in mariadb mysqli pgsql; do

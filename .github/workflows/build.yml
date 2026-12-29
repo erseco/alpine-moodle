@@ -182,7 +182,9 @@ jobs:
           MOODLE_VERSION: ${{ steps.moodle_version.outputs.version }}
           PHP_VERSION: ${{ steps.runtime.outputs.php }}
           PHP_WEBSERVER_VERSION: ${{ steps.runtime.outputs.base }}
-        run: ./tests/compose-test.sh docker-compose.test.sqlite.yml
+        run: |
+          SQLITE_TYPE=sqlite ./tests/compose-test.sh docker-compose.test.sqlite.yml
+          SQLITE_TYPE=sqlite3 ./tests/compose-test.sh docker-compose.test.sqlite.yml
 
       # Step 10: Release gate (#161). Build the amd64 image locally and assert
       # the Moodle code inside actually matches the tag being built BEFORE

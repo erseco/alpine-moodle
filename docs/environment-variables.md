@@ -27,8 +27,8 @@ Every setting exposed by `erseco/alpine-moodle`. Defaults come from the `Dockerf
 
 | Variable                | Default   | Description |
 |-------------------------|-----------|-------------|
-| `DB_TYPE`               | `pgsql`   | `pgsql`, `mariadb`, `mysqli` or `sqlite3`. |
-| `MOODLE_DATABASE_TYPE`  | *(empty)* | Optional override for `DB_TYPE`. Set to `sqlite3` to enable the single-container mode. |
+| `DB_TYPE`               | `pgsql`   | `pgsql`, `mariadb`, `mysqli`, or [`sqlite` or `sqlite3`](sqlite.md). |
+| `MOODLE_DATABASE_TYPE`  | *(empty)* | Optional override for `DB_TYPE`. Set to `sqlite` or `sqlite3` to enable the single-container mode. |
 | `DB_HOST`               | `postgres`| DB hostname (service name on the Docker network). |
 | `DB_PORT`               | `5432`    | 5432 for PostgreSQL, 3306 for MariaDB/MySQL. |
 | `DB_NAME`               | `moodle`  | Database name. |

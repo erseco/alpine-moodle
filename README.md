@@ -179,15 +179,15 @@ Define the ENV variables in `docker-compose.yml`. The full reference with notes,
 | `REDIS_HOST`                |                      | Hostname of the Redis instance (enables Redis sessions/cache). |
 | `REDIS_PASSWORD`            |                      | Redis password. |
 | `REDIS_USER`                |                      | Redis 6+ ACL user. Requires `REDIS_PASSWORD`. |
-| `DB_TYPE`                   | `pgsql`              | `pgsql`, `mariadb`, `mysqli` or `sqlite3`. |
-| `MOODLE_DATABASE_TYPE`      |                      | Optional override for `DB_TYPE`. Set to `sqlite3` to enable single-container dev/demo mode. |
+| `DB_TYPE`                   | `pgsql`              | `pgsql`, `mariadb`, `mysqli`, or [`sqlite` or `sqlite3`](docs/sqlite.md). |
+| `MOODLE_DATABASE_TYPE`      |                      | Optional override for `DB_TYPE`. Set to `sqlite` or `sqlite3` to enable single-container dev/demo mode. |
 | `DB_HOST`                   | `postgres`           | DB container name / hostname. |
 | `DB_PORT`                   | `5432`               | Postgres=5432, MySQL/MariaDB=3306. |
 | `DB_NAME`                   | `moodle`             | Database name. |
 | `DB_USER`                   | `moodle`             | Database user. |
 | `DB_PASS`                   | `moodle`             | Database password. |
 | `DB_SSL`                    |                      | `require` or `verify-full` for MariaDB, MySQL and PostgreSQL. Empty or unset preserves existing TLS settings. Ignored for SQLite. |
-| `DB_SQLITE_PATH`            | `/var/www/moodledata/sqlite/moodle.sqlite` | SQLite file path when using `sqlite3`. |
+| `DB_SQLITE_PATH`            | `/var/www/moodledata/sqlite/moodle.sqlite` | SQLite file path when using `sqlite` or `sqlite3`. |
 | `DB_FETCHBUFFERSIZE`        |                      | Set to `0` with PgBouncer in *transaction* mode. |
 | `DB_DBHANDLEOPTIONS`        | `false`              | Set to `true` with PgBouncer pool modes that reject `SET` options. |
 | `DB_HOST_REPLICA`           |                      | Read-only replica hostname. |
