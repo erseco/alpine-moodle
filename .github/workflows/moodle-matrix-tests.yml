@@ -63,19 +63,22 @@ jobs:
   # ateeducacion/moodle SQLite patch: PR #1 (5.2/main), PR #2 (5.1), PR #3 (5.0)
   # and PR #4 (4.5). See specs/ci-moodle-sqlite-4.5-5.x.md.
   sqlite:
-    name: "Moodle ${{ matrix.moodle }} · SQLite"
+    name: "Moodle ${{ matrix.moodle }} · SQLite (${{ matrix.type }})"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         moodle: [v4.5.14, v5.0.10, v5.1.7, v5.2.3, main]
+        # sqlite is Moodle's MySQL driver on MySQL SQLite Bridge, and sqlite3 the patches
+        type: [sqlite, sqlite3]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Test SQLite · Moodle ${{ matrix.moodle }}
         env:
           MOODLE_VERSION: ${{ matrix.moodle }}
+          SQLITE_TYPE: ${{ matrix.type }}
         run: ./tests/compose-test.sh docker-compose.test.sqlite.yml
 
   moodle53:

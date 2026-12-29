@@ -7,7 +7,7 @@ set -eu
 #     Black-box readiness + HTTP web check. Runs from the `sut` container against
 #     the `app` service: waits for the port, then asserts an HTTP 200 homepage
 #     carrying stable Moodle markers. Also verifies the SQLite DB file when
-#     DB_TYPE=sqlite3.
+#     DB_TYPE=sqlite.
 #
 #   MODE=moosh
 #     Moodle-context `moosh` smoke test. Must run INSIDE the `app` container,
@@ -455,7 +455,7 @@ if [ "$attempt" -gt "$max_attempts" ]; then
 fi
 
 # SQLite-specific verification: check that the database file was created.
-if [ "${DB_TYPE:-}" = "sqlite3" ]; then
+if [ "${DB_TYPE:-}" = "sqlite" ]; then
   echo "Verifying SQLite database file..."
   if [ -f "/var/www/moodledata/sqlite/moodle.sqlite" ]; then
     echo "SQLite database file verified at /var/www/moodledata/sqlite/moodle.sqlite"

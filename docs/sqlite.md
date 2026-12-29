@@ -14,6 +14,20 @@
 
 For anything else, use [PostgreSQL or MariaDB](docker-compose.md).
 
+## Two drivers
+
+| | `sqlite` | `sqlite3` |
+|---|---|---|
+| Driver | Moodle's own MySQL driver, on [MySQL SQLite Bridge](https://github.com/erseco/mysql-sqlite-bridge) | The one of the experimental patches ([MDL-88218](https://moodle.atlassian.net/browse/MDL-88218)) |
+| SQL written for MySQL, as in many plugins and reports | Works, with [known differences](https://github.com/erseco/mysql-sqlite-bridge/blob/main/docs/known-differences.md) | Mostly fails |
+| Core database tests that do not pass (Moodle 5.3.2, 773 tests) | 4 | 38 |
+| Time for a page | About 15 ms more | |
+| Images | Built since December 29, 2026 | All with a SQLite patch |
+
+Use `sqlite` for new sites. The two files are different inside and there is no conversion: a site stays with the driver that it was made with, and the container stops with an error, without changing the data, when `DB_TYPE` names the other one.
+
+The rest of this page is the same for both, except where it says so.
+
 ## One-command boot
 
 ```bash
@@ -51,15 +65,17 @@ volumes:
 
 ## How it works
 
-When `MOODLE_DATABASE_TYPE=sqlite3` (or `DB_TYPE=sqlite3`), the startup script:
+When `MOODLE_DATABASE_TYPE` (or `DB_TYPE`) is `sqlite` or `sqlite3`, the startup script:
 
 1. Skips the external database wait loop — no `nc` polling for `DB_HOST`.
 2. Creates `/var/www/moodledata/sqlite/` if it does not exist and touches an empty `moodle.sqlite` file.
-3. Writes a hand-crafted `config.php` that sets `dbtype=sqlite3`, `dblibrary=pdo` and points `dbname` at the SQLite file.
+3. Writes a hand-crafted `config.php` that points `dbname` at the SQLite file, with `dbtype=mysqli` and `dblibrary=sqlite` for `sqlite`, or `dbtype=sqlite3` and `dblibrary=pdo` for `sqlite3`.
 4. Runs `admin/cli/install_database.php` to create the schema.
 5. Proceeds with the normal Moodle configuration (SMTP, Redis, cfg tweaks, cron).
 
-The SQLite driver patches ([MDL-88218](https://moodle.atlassian.net/browse/MDL-88218)) are applied at **image build time** for supported Moodle versions:
+With `sqlite`, Moodle's locks are files in `moodledata`, so two cron processes do not run the same task. The library is the latest 0.3 of the day that the image was built.
+
+For `sqlite3`, the driver patches ([MDL-88218](https://moodle.atlassian.net/browse/MDL-88218)) are applied at **image build time** for supported Moodle versions:
 
 | Moodle version | SQLite patch available? |
 |----------------|-------------------------|
