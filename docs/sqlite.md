@@ -20,7 +20,7 @@ For anything else, use [PostgreSQL or MariaDB](docker-compose.md).
 |---|---|---|
 | Driver | Moodle's own MySQL driver, on [MySQL SQLite Bridge](https://github.com/erseco/mysql-sqlite-bridge) | The one of the experimental patches ([MDL-88218](https://moodle.atlassian.net/browse/MDL-88218)) |
 | SQL written for MySQL, as in many plugins and reports | Works, with [known differences](https://github.com/erseco/mysql-sqlite-bridge/blob/main/docs/known-differences.md) | Mostly fails |
-| Core database tests that do not pass (Moodle 5.3.2, 773 tests) | 4 | 38 |
+| Core database tests that do not pass (Moodle 5.3.2, 773 tests, with version 0.3 of the library) | 4 | 38 |
 | Time for a page | About 15 ms more | |
 | Images | Built since December 29, 2026 | All with a SQLite patch |
 
@@ -73,7 +73,7 @@ When `MOODLE_DATABASE_TYPE` (or `DB_TYPE`) is `sqlite` or `sqlite3`, the startup
 4. Runs `admin/cli/install_database.php` to create the schema.
 5. Proceeds with the normal Moodle configuration (SMTP, Redis, cfg tweaks, cron).
 
-With `sqlite`, Moodle's locks are files in `moodledata`, so two cron processes do not run the same task. The library is the latest 0.3 of the day that the image was built.
+With `sqlite`, Moodle's locks are files in `moodledata`, so two cron processes do not run the same task. The library is the latest 0.4 of the day that the image was built.
 
 For `sqlite3`, the driver patches ([MDL-88218](https://moodle.atlassian.net/browse/MDL-88218)) are applied at **image build time** for supported Moodle versions:
 

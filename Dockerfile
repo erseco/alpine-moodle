@@ -7,13 +7,13 @@
 # (PHP 8.4) for 5.3 and later, both on Alpine 3.25.
 ARG PHP_WEBSERVER_VERSION=3.25-php84
 
-# MySQL SQLite Bridge, for DB_TYPE=sqlite. Each build has the latest 0.3: Docker keeps this
+# MySQL SQLite Bridge, for DB_TYPE=sqlite. Each build has the latest 0.4: Docker keeps this
 # stage until the list of versions of Packagist changes. It is only PHP, so it is installed
 # once, on the machine that builds, for every platform.
 FROM --platform=$BUILDPLATFORM composer:2 AS mysql-sqlite-bridge
 WORKDIR /app
 ADD https://repo.packagist.org/p2/erseco/mysql-sqlite-bridge.json /tmp/versions.json
-RUN composer require --no-interaction --no-progress --ignore-platform-reqs "erseco/mysql-sqlite-bridge:^0.3"
+RUN composer require --no-interaction --no-progress --ignore-platform-reqs "erseco/mysql-sqlite-bridge:^0.4"
 
 FROM ghcr.io/erseco/alpine-php-webserver:${PHP_WEBSERVER_VERSION}
 
