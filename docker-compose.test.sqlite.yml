@@ -5,13 +5,14 @@ services:
       context: .
       args:
         # Set MOODLE_VERSION in the environment to test a specific git tag;
-        # defaults to main. SQLite patches only exist for Moodle 5.0+.
+        # defaults to main.
         MOODLE_VERSION: ${MOODLE_VERSION:-main}
         PHP_VERSION: ${PHP_VERSION:-83}
         PHP_WEBSERVER_VERSION: ${PHP_WEBSERVER_VERSION:-3.25-php83}
     environment:
       - SITE_URL=http://app:8080
-      - MOODLE_DATABASE_TYPE=sqlite3
+      # sqlite (Moodle's MySQL driver) or sqlite3 (the driver of the patches)
+      - MOODLE_DATABASE_TYPE=${SQLITE_TYPE:-sqlite}
     volumes:
       - moodledata:/var/www/moodledata
       # Mounted so the moosh smoke test can run inside app (see docker-compose.test.yml).
@@ -22,7 +23,7 @@ services:
     depends_on:
       - app
     environment:
-      - DB_TYPE=sqlite3
+      - DB_TYPE=sqlite
     command: /tmp/run_tests.sh
     volumes:
       - "./run_tests.sh:/tmp/run_tests.sh:ro"

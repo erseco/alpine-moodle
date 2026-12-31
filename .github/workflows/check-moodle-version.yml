@@ -63,6 +63,7 @@ jobs:
           # Counters
           PROCESSED=0
           PHP84_CREATED=0
+          PHP84_FAILED=""
 
           # Process each Moodle tag
           for tag in ${{ env.moodle_tags }}; do
@@ -99,9 +100,9 @@ jobs:
             PROCESSED=$((PROCESSED+1))
 
             # --- Opt-in PHP 8.4 image tag (new Moodle 5.x releases only) ---
-            # Create vX.Y.Z-php84 on the php84 branch commit and push it with the
-            # PAT so the tag push triggers build-php84.yml (build.yml ignores
-            # *-php84 tags). Requires GH_PAT to have push (contents:write) access.
+            # Create vX.Y.Z-php84 on the php84 branch commit and dispatch its
+            # build: tags pushed from this job never trigger build-php84.yml,
+            # because git uses the GITHUB_TOKEN that actions/checkout stores.
             # 5.3+ is built from the current main code with its runtime policy,
             # not the historical php84 branch (which lacks newer fixes).
             if [[ -n "$PHP84_SHA" && "$tag" =~ ^v5\.[012]\. ]]; then
@@ -111,18 +112,33 @@ jobs:
               else
                 echo "Creating PHP 8.4 tag: $php84_tag -> php84@${PHP84_SHA:0:7}"
                 git tag "$php84_tag" "$PHP84_SHA"
-                if git push "https://${GH_PAT}@github.com/${{ github.repository }}.git" "$php84_tag"; then
+                # Keep syncing the other tags if this fails, but end the job in error.
+                if git push origin "$php84_tag" && curl -fsS -X POST \
+                  -H "Accept: application/vnd.github.v3+json" \
+                  -H "Authorization: token $GH_PAT" \
+                  https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-php84.yml/dispatches \
+                  -d '{
+                    "ref": "refs/tags/'"$php84_tag"'",
+                    "inputs": {
+                      "moodle_version": "'"$tag"'",
+                      "image_tag": "'"$php84_tag"'",
+                      "push": "true"
+                    }
+                  }'
+                then
                   PHP84_CREATED=$((PHP84_CREATED+1))
                 else
-                  echo "WARNING: failed to push $php84_tag (check GH_PAT push scope); continuing."
-                  git tag -d "$php84_tag" || true
+                  PHP84_FAILED="$PHP84_FAILED $php84_tag"
                 fi
               fi
             fi
           done
 
           echo "Process completed. Created $PROCESSED new tags and $PHP84_CREATED new -php84 tags."
-          echo "build.yml and build-php84.yml will be triggered for the new tags."
+          if [[ -n "$PHP84_FAILED" ]]; then
+            echo "::error::Could not push the tag or launch build-php84.yml for:$PHP84_FAILED"
+            exit 1
+          fi
 
       - name: Summary
         run: |

@@ -6,6 +6,15 @@
 # Release CI selects 3.25-php83 (PHP 8.3) for Moodle 4.5–5.2 and 3.25-php84
 # (PHP 8.4) for 5.3 and later, both on Alpine 3.25.
 ARG PHP_WEBSERVER_VERSION=3.25-php84
+
+# MySQL SQLite Bridge, for DB_TYPE=sqlite. Each build has the latest 0.4: Docker keeps this
+# stage until the list of versions of Packagist changes. It is only PHP, so it is installed
+# once, on the machine that builds, for every platform.
+FROM --platform=$BUILDPLATFORM composer:2 AS mysql-sqlite-bridge
+WORKDIR /app
+ADD https://repo.packagist.org/p2/erseco/mysql-sqlite-bridge.json /tmp/versions.json
+RUN composer require --no-interaction --no-progress --ignore-platform-reqs "erseco/mysql-sqlite-bridge:^0.4"
+
 FROM ghcr.io/erseco/alpine-php-webserver:${PHP_WEBSERVER_VERSION}
 
 LABEL maintainer="Ernesto Serrano <info@ernesto.es>"
@@ -121,6 +130,8 @@ ENV LANG=en_US.UTF-8 \
 # html volume, in-place writes also modify the source (see README).
 # Runs as nobody so both trees stay nobody-owned.
 COPY --chown=nobody scripts/apply-sqlite-support.sh /tmp/apply-sqlite-support.sh
+# For DB_TYPE=sqlite. It is in the source tree too, or the code sync would delete it.
+COPY --chown=nobody rootfs/usr/local/lib/alpine-moodle/mysqli_sqlite_moodle_database.php /tmp/
 RUN if [ -n "$MOODLE_COMMIT" ]; then \
       MOODLE_URL="https://github.com/moodle/moodle/archive/${MOODLE_COMMIT}.tar.gz"; \
     elif [ "$MOODLE_VERSION" = "main" ]; then \
@@ -134,6 +145,8 @@ RUN if [ -n "$MOODLE_COMMIT" ]; then \
     rm -f /tmp/moodle.tar.gz \
     && MOODLE_DIR=/usr/src/moodle sh /tmp/apply-sqlite-support.sh "$MOODLE_VERSION" \
     && rm -f /tmp/apply-sqlite-support.sh \
+    && mv /tmp/mysqli_sqlite_moodle_database.php \
+         "$(dirname "$(find /usr/src/moodle -path '*/lib/dml/mysqli_native_moodle_database.php')")/" \
     && cp -al /usr/src/moodle/. /var/www/html/ \
     # Release stamp used by the sync script. Moodle <5.1 keeps version.php at
     # the tree root; 5.1+ moved it under public/. Written after the hardlink
@@ -146,6 +159,7 @@ RUN if [ -n "$MOODLE_COMMIT" ]; then \
     && cp /var/www/html/.alpine-moodle-release /usr/src/moodle/.alpine-moodle-release
 
 USER root
+COPY --from=mysql-sqlite-bridge /app/vendor/erseco/mysql-sqlite-bridge /opt/mysql-sqlite-bridge
 COPY --chown=nobody rootfs/ /
 
 USER nobody
