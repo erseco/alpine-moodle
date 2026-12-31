@@ -22,6 +22,7 @@ jobs:
       version: ${{ steps.policy.outputs.version }}
       latest: ${{ steps.policy.outputs.latest }}
       digest: ${{ steps.push.outputs.digest }}
+      php: ${{ steps.runtime.outputs.php }}
     steps:
       # Step 1: Checkout the code
       - name: Checkout
@@ -284,6 +285,7 @@ jobs:
           VERSION: ${{ needs.buildx.outputs.version }}
           LATEST: ${{ needs.buildx.outputs.latest }}
           DIGEST: ${{ needs.buildx.outputs.digest }}
+          PHP: ${{ needs.buildx.outputs.php }}
         run: |
           set -euo pipefail
           if gh release view "$VERSION" >/dev/null 2>&1; then
@@ -294,11 +296,21 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$VERSION" "${args[@]}" --notes "Image of Moodle ${VERSION#v}.
+          # The daily sync creates the -php84 tag of Moodle 5.0-5.2 with the release tag.
+          php84=
+          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION-php84" >/dev/null 2>&1; then
+            php84="
+          The same release with PHP 8.4:
+
+              docker pull ${GH_REPO}:${VERSION}-php84
+              docker pull ghcr.io/${GH_REPO}:${VERSION}-php84
+          "
+          fi
+          gh release create "$VERSION" "${args[@]}" --notes "Image of Moodle ${VERSION#v}, with PHP ${PHP:0:1}.${PHP:1}.
 
               docker pull ${GH_REPO}:${VERSION}
               docker pull ghcr.io/${GH_REPO}:${VERSION}
 
           Digest: \`${DIGEST}\`
-
+          ${php84}
           Moodle release notes: https://moodledev.io/general/releases"
